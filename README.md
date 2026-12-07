@@ -10,6 +10,8 @@ someone else.
 > tested; see [what is and is not guaranteed](docs/guarantees.md). Intended
 > only for services you run in a test environment.
 
+**Live demo:** [a recording of `racedrill demo` with every interactive timeline](https://velutinous.github.io/racedrill/), rebuilt by GitHub Actions on each push. Click any result to open its timeline.
+
 ![Racedrill timeline of a lost update: six writers read version 1, wait at a barrier, then all overwrite the counter. Six writes succeed but the final value is 1.](docs/img/timeline-lost-update.png)
 
 ## Why
