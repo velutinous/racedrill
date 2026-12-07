@@ -58,20 +58,32 @@ GitHub Pages and a beta release with tested artifacts and checksums.
 
 ## Remaining blockers
 
-- Publication must go through Chrome on Luca's computer (repository creation,
-  source upload, settings, Actions, release). At 07:02 UTC on 2026-12-07 the
-  Chrome extension could not be reached, so the upload is paused until that
-  computer is awake with Chrome open.
+- None. Published 2026-12-07; see the publication log.
 
 ## Next concrete action
 
-Upload the source tree to the already-created velutinous/racedrill in Chrome
-(attach every file with its folder path on the upload page), then the two
-README screenshots, then enable Pages and check CI.
+Collect feedback on the beta (scenario format, reduction output), then the
+roadmap items in docs/roadmap.md, starting with keep-alive connections and
+HTTP/2.
 
 ## Publication log
 
 - 2026-12-07: signed-in GitHub account checked in Chrome: velutinous.
 - 2026-12-07: public repository velutinous/racedrill created in Chrome (empty).
+- 2026-12-07 07:11 UTC: 69 files uploaded in Chrome as one commit (182471a);
+  the payload's sha256 was checked in the browser before attaching.
+- Pages source set to GitHub Actions; Pages demo deployed to
+  https://velutinous.github.io/racedrill/ and checked in Chrome.
+- About: description, website and topics set in Chrome.
+- CI #1: Linux and macOS green on Node 22/24/26; Windows failed one test
+  (CRLF checkout broke a string replace in test/cli.test.js). Fixed with
+  .gitattributes (eol=lf) and a line-ending-safe test.
+- Every uploaded file was fetched back from GitHub and its sha256 compared
+  with the local tree: all 70 match.
+- CI #3: all 9 test jobs (3 OS x Node 22/24/26) and the package + clean
+  install job green.
+- Release v0.1.0-beta.1 published as a pre-release in Chrome with
+  racedrill-0.1.0-beta.1.tgz and SHA256SUMS. Verify release #1 (checksum
+  check and install from the release on Linux, macOS and Windows) green.
 - 2026-12-07: release tarball rebuilt (79,537 bytes, 43 files); sha256
   c1d7faf9c1fed25b0973aae275b10a691f8700b8ee26fa47f44651ca20c67168.
