@@ -38,7 +38,7 @@ test('--help and --version', async () => {
 
 test('validate reports file:line:col and exits 2', async () => {
   const bad = join(dir, 'bad.yaml');
-  writeFileSync(bad, readFileSync(EX('idempotency'), 'utf8').replace('method: POST\n          path: /payments', 'method: POSTT\n          path: /payments'));
+  writeFileSync(bad, readFileSync(EX('idempotency'), 'utf8').replace(/\r\n/g, '\n').replace('method: POST\n          path: /payments', 'method: POSTT\n          path: /payments'));
   const r = await cli(['validate', bad]);
   assert.equal(r.code, 2);
   assert.match(r.err, /bad\.yaml:\d+:\d+\s+race\.actors\[0\]\.steps\[0\]\.method must be one of/);
