@@ -1,0 +1,41 @@
+# Eight clients send the same payment with the same Idempotency-Key at the
+# same instant (last-byte synchronised). A correct service creates one order
+# and returns it to every client.
+racedrill: 1
+name: duplicate-payment-idempotency
+description: Concurrent requests sharing one Idempotency-Key must create at most one order.
+target:
+  baseUrl: http://127.0.0.1:4310
+vars:
+  ref: "pay-{{ randomInt(100000, 999999) }}"
+  key: "{{ uuid() }}"
+setup:
+  - name: reset
+    keep: true   # the reducer must not drop the state reset
+    method: POST
+    path: /__reset
+race:
+  barrier: last-byte
+  schedule: { strategy: simultaneous }
+  actors:
+    - name: client
+      count: 8
+      steps:
+        - name: pay
+          method: POST
+          path: /payments
+          headers: { Idempotency-Key: "{{ vars.key }}" }
+          json: { ref: "{{ vars.ref }}", amount: 4200 }
+after:
+  - name: orders
+    method: GET
+    path: /orders
+    query: { ref: "{{ vars.ref }}" }
+events: { path: /__events }
+invariants:
+  - id: one-order-per-payment
+    description: One payment reference produces at most one order.
+    assert: len(after.orders.body.orders) <= 1
+  - id: same-order-for-every-success
+    description: Every successful response for the key names the same order.
+    assert: len(distinct(filter(race.client.pay, r -> r.ok), r -> r.body.orderId)) <= 1

@@ -1,0 +1,42 @@
+# Six writers read a counter, wait at a barrier until all have read, then
+# each writes value+1 using the version they read (If-Match). Under
+# compare-and-set semantics every successful write must be reflected in the
+# final value; a blind overwrite silently loses updates.
+racedrill: 1
+name: counter-lost-update
+description: Concurrent read-modify-write of one counter must not lose a successful update.
+target:
+  baseUrl: http://127.0.0.1:4310
+setup:
+  - name: reset
+    keep: true   # the reducer must not drop the state reset
+    method: POST
+    path: /__reset
+  - name: before
+    method: GET
+    path: /counters/c1
+race:
+  barrier: last-byte
+  actors:
+    - name: writer
+      count: 6
+      steps:
+        - name: read
+          method: GET
+          path: /counters/c1
+          capture: { value: res.body.value, etag: "res.headers.etag" }
+        - name: write
+          sync: true
+          method: PUT
+          path: /counters/c1
+          headers: { If-Match: "{{ cap.etag }}" }
+          json: { value: "{{ cap.value + 1 }}" }
+after:
+  - name: final
+    method: GET
+    path: /counters/c1
+events: { path: /__events }
+invariants:
+  - id: no-lost-update
+    description: The final value equals the initial value plus the number of successful increments.
+    assert: after.final.body.value == setup.before.body.value + count(race.writer.write, r -> r.ok)

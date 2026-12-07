@@ -1,0 +1,43 @@
+# A client charges a card, gives up after 60 ms (the provider takes ~150 ms)
+# and retries with the same Idempotency-Key. The retry must not charge twice,
+# and the client should eventually get the original result.
+racedrill: 1
+name: retry-after-client-timeout
+description: Retrying after a client-side timeout must not create a second charge.
+target:
+  baseUrl: http://127.0.0.1:4310
+vars:
+  ref: "chg-{{ randomInt(100000, 999999) }}"
+  key: "{{ uuid() }}"
+setup:
+  - name: reset
+    keep: true   # the reducer must not drop the state reset
+    method: POST
+    path: /__reset
+race:
+  barrier: none
+  actors:
+    - name: client
+      count: 1
+      steps:
+        - name: charge
+          method: POST
+          path: /charges
+          timeoutMs: 60
+          retry: { attempts: 4, on: [timeout, "409"], backoffMs: 50 }
+          headers: { Idempotency-Key: "{{ vars.key }}" }
+          json: { ref: "{{ vars.ref }}", amount: 1999 }
+after:
+  - name: charges
+    delayMs: 250
+    method: GET
+    path: /charges
+    query: { ref: "{{ vars.ref }}" }
+events: { path: /__events }
+invariants:
+  - id: one-charge-per-key
+    description: One Idempotency-Key produces at most one charge, however often the client retries.
+    assert: len(after.charges.body.charges) <= 1
+  - id: client-gets-result
+    description: The client's last attempt receives the charge.
+    assert: ok(last(race.client.charge))

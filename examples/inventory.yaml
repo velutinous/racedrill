@@ -1,0 +1,37 @@
+# Two units in stock, eight buyers at once.
+racedrill: 1
+name: inventory-oversell
+description: Inventory never becomes negative and no more units are sold than were in stock.
+target:
+  baseUrl: http://127.0.0.1:4310
+setup:
+  - name: reset
+    keep: true   # the reducer must not drop the state reset
+    method: POST
+    path: /__reset
+    json: { stock: 2 }
+  - name: before
+    method: GET
+    path: /items/sku-1
+race:
+  barrier: last-byte
+  actors:
+    - name: buyer
+      count: 8
+      steps:
+        - name: buy
+          method: POST
+          path: /items/sku-1/purchase
+          json: { qty: 1, user: "buyer-{{ instance }}" }
+after:
+  - name: stock
+    method: GET
+    path: /items/sku-1
+events: { path: /__events }
+invariants:
+  - id: stock-never-negative
+    description: Inventory never becomes negative, as reported by the service or by any purchase response.
+    assert: after.stock.body.stock >= 0 && all(filter(race.buyer.buy, r -> r.ok), r -> r.body.remaining >= 0)
+  - id: sold-at-most-stock
+    description: Successful purchases never exceed the stock available before the race.
+    assert: count(race.buyer.buy, r -> r.ok) <= setup.before.body.stock

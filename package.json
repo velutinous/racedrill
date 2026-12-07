@@ -1,0 +1,24 @@
+{
+  "name": "racedrill",
+  "version": "0.1.0-beta.1",
+  "description": "Concurrency testing for HTTP/JSON APIs: synchronised overlapping requests, explicit invariants, seeded schedules, failure reduction and an interactive timeline.",
+  "type": "module",
+  "bin": { "racedrill": "bin/racedrill.js" },
+  "exports": { ".": "./src/index.js", "./package.json": "./package.json" },
+  "files": ["bin/", "src/", "examples/", "docs/*.md", "README.md", "LICENSE", "NOTICE.md", "CHANGELOG.md", "SECURITY.md"],
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 \"test/*.test.js\"",
+    "typecheck": "tsc -p jsconfig.json",
+    "lint": "node scripts/lint.mjs",
+    "demo": "node bin/racedrill.js demo"
+  },
+  "keywords": ["concurrency", "race-condition", "testing", "http", "api", "idempotency", "invariants", "lost-update", "cli"],
+  "repository": { "type": "git", "url": "git+https://github.com/velutinous/racedrill.git" },
+  "homepage": "https://github.com/velutinous/racedrill#readme",
+  "bugs": { "url": "https://github.com/velutinous/racedrill/issues" },
+  "license": "Apache-2.0",
+  "author": "velutinous",
+  "dependencies": { "yaml": "2.9.1" },
+  "devDependencies": { "typescript": "5.9.3", "@types/node": "22.20.7" }
+}

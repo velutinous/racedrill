@@ -1,0 +1,33 @@
+# Four editors each update a profile and immediately read it back, passing the
+# version their write returned. The service promises read-your-writes: a read
+# with minVersion=N must never return a version older than N.
+racedrill: 1
+name: read-your-writes
+description: After a successful write, the same client never observes an older version.
+target:
+  baseUrl: http://127.0.0.1:4310
+setup:
+  - name: reset
+    keep: true   # the reducer must not drop the state reset
+    method: POST
+    path: /__reset
+race:
+  barrier: last-byte
+  actors:
+    - name: editor
+      count: 4
+      steps:
+        - name: write
+          method: PUT
+          path: /profiles/p1
+          json: { name: "editor-{{ instance }}" }
+          capture: { version: res.body.version }
+        - name: read
+          method: GET
+          path: /profiles/p1
+          query: { minVersion: "{{ cap.version }}" }
+events: { path: /__events }
+invariants:
+  - id: read-your-writes
+    description: Each editor's read returns at least the version its own write produced.
+    assert: all(race.editor.read, r -> r.body.version >= r.cap.version)

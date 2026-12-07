@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/velutinous/racedrill/blob/main/src/scenario/scenario.schema.json",
+  "title": "Racedrill scenario",
+  "description": "Describes setup requests, a set of concurrent actors, follow-up observations and the invariants that must hold.",
+  "type": "object",
+  "required": ["racedrill", "name", "target", "race", "invariants"],
+  "additionalProperties": false,
+  "properties": {
+    "racedrill": { "description": "Scenario format version.", "const": 1 },
+    "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "description": { "type": "string", "maxLength": 4000 },
+    "target": { "$ref": "#/$defs/target" },
+    "limits": { "$ref": "#/$defs/limits" },
+    "secrets": {
+      "description": "Names of environment variables exposed as secrets.NAME. Their values are redacted from every recording and report.",
+      "type": "array",
+      "maxItems": 32,
+      "items": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$" }
+    },
+    "vars": {
+      "description": "Values evaluated once per run, in order. Strings may use {{ }} templates; uuid() and randomInt() are derived from the run seed.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" }
+    },
+    "setup": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/step" } },
+    "race": { "$ref": "#/$defs/race" },
+    "after": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/step" } },
+    "events": { "$ref": "#/$defs/events" },
+    "invariants": { "type": "array", "minItems": 1, "maxItems": 50, "items": { "$ref": "#/$defs/invariant" } }
+  },
+  "$defs": {
+    "ident": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "maxLength": 64 },
+    "headers": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[!#$%&'*+.^_`|~0-9A-Za-z-]+$" },
+      "additionalProperties": { "type": ["string", "number"] }
+    },
+    "target": {
+      "type": "object",
+      "required": ["baseUrl"],
+      "additionalProperties": false,
+      "properties": {
+        "baseUrl": { "description": "Base URL of the service under test. Only loopback and private addresses are allowed unless allowRemote is set here AND --allow-remote names the host.", "type": "string", "pattern": "^https?://[^/?#]+(/[^?#]*)?$" },
+        "allowRemote": { "type": "boolean" },
+        "headers": { "$ref": "#/$defs/headers" },
+        "insecureTls": { "description": "Accept self-signed certificates (local test servers only).", "type": "boolean" },
+        "requestIdHeader": { "description": "Header carrying Racedrill's request id so server events can be matched to requests. Set to an empty string to disable.", "type": "string", "maxLength": 64 },
+        "redactHeaders": { "type": "array", "maxItems": 50, "items": { "type": "string" } }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "concurrency": { "description": "Maximum actor instances in flight; larger races run in waves, each with its own barrier.", "type": "integer", "minimum": 1, "maximum": 256 },
+        "maxRequests": { "description": "Hard cap on requests per run, including setup, retries and observations.", "type": "integer", "minimum": 1, "maximum": 5000 },
+        "requestTimeoutMs": { "type": "integer", "minimum": 1, "maximum": 120000 },
+        "barrierTimeoutMs": { "type": "integer", "minimum": 10, "maximum": 120000 },
+        "deadlineMs": { "description": "Whole-run deadline; the run is cancelled and recorded as such when it passes.", "type": "integer", "minimum": 100, "maximum": 600000 },
+        "maxBodyBytes": { "type": "integer", "minimum": 1024, "maximum": 16777216 }
+      }
+    },
+    "race": {
+      "type": "object",
+      "required": ["actors"],
+      "additionalProperties": false,
+      "properties": {
+        "barrier": {
+          "description": "last-byte: open connections, send every request except its final byte, then release all final bytes together. full: open connections, hold whole requests, then send. none: no synchronisation.",
+          "enum": ["last-byte", "full", "none"]
+        },
+        "schedule": { "$ref": "#/$defs/schedule" },
+        "actors": { "type": "array", "minItems": 1, "maxItems": 32, "items": { "$ref": "#/$defs/actor" } }
+      }
+    },
+    "schedule": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "strategy": { "description": "simultaneous: release together in a seeded order. jitter: seeded random offset in [0, jitterMs]. stagger: seeded order, staggerMs apart.", "enum": ["simultaneous", "jitter", "stagger"] },
+        "jitterMs": { "type": "number", "minimum": 0, "maximum": 10000 },
+        "staggerMs": { "type": "number", "minimum": 0, "maximum": 10000 },
+        "seed": { "description": "Pins the seed; --seed overrides it.", "type": "integer", "minimum": 0, "maximum": 4294967295 }
+      }
+    },
+    "actor": {
+      "type": "object",
+      "required": ["name", "steps"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/ident" },
+        "count": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "steps": { "type": "array", "minItems": 1, "maxItems": 20, "items": { "$ref": "#/$defs/step" } }
+      }
+    },
+    "step": {
+      "type": "object",
+      "required": ["name", "method", "path"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/ident" },
+        "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] },
+        "path": { "type": "string", "pattern": "^/", "maxLength": 2048 },
+        "query": { "type": "object", "additionalProperties": { "type": ["string", "number", "boolean"] } },
+        "headers": { "$ref": "#/$defs/headers" },
+        "json": { "description": "JSON body; strings may contain {{ }} templates." },
+        "body": { "type": "string", "maxLength": 1048576 },
+        "timeoutMs": { "description": "Client timeout for this request. The client abandons the request; the server may still complete it.", "type": "integer", "minimum": 1, "maximum": 120000 },
+        "retry": { "$ref": "#/$defs/retry" },
+        "capture": {
+          "description": "Name -> expression over `res` (this response). Captures from actor steps are per instance (cap.NAME); from setup/after steps they are global.",
+          "type": "object",
+          "propertyNames": { "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+          "additionalProperties": { "type": "string" }
+        },
+        "sync": { "description": "Wait at a barrier with the other instances before sending this step. The first step of every actor is always synchronised unless race.barrier is none.", "type": "boolean" },
+        "delayMs": { "type": "integer", "minimum": 0, "maximum": 60000 },
+        "keep": { "description": "The reducer must not remove this step.", "type": "boolean" }
+      }
+    },
+    "retry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attempts"],
+      "properties": {
+        "attempts": { "description": "Total attempts including the first.", "type": "integer", "minimum": 1, "maximum": 10 },
+        "on": { "type": "array", "items": { "enum": ["timeout", "network", "5xx", "429", "409"] } },
+        "backoffMs": { "type": "integer", "minimum": 0, "maximum": 60000 }
+      }
+    },
+    "events": {
+      "description": "Optional server-side event log fetched after the race, used to show server execution order next to client scheduling.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path"],
+      "properties": {
+        "path": { "type": "string", "pattern": "^/" },
+        "select": { "description": "Expression over `res` returning the event list. Default: res.body.events ?? res.body", "type": "string" }
+      }
+    },
+    "invariant": {
+      "type": "object",
+      "required": ["id", "assert"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+$", "maxLength": 64 },
+        "description": { "type": "string", "maxLength": 500 },
+        "assert": { "type": "string", "minLength": 1, "maxLength": 4000 }
+      }
+    }
+  }
+}

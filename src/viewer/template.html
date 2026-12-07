@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>Racedrill timeline</title>
+<style>
+:root{--bg:#0d1117;--panel:#151b23;--panel2:#1c232d;--line:#2a3340;--text:#e6edf3;--muted:#8b97a6;--accent:#f0883e;--ok:#3fb950;--bad:#f85149;--warn:#d29922;--info:#58a6ff;--hold:#6e7681;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:light){:root{--bg:#f6f8fa;--panel:#fff;--panel2:#f0f3f6;--line:#d0d7de;--text:#1f2328;--muted:#59636e;--hold:#8c959f}}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{padding:16px 20px;border-bottom:1px solid var(--line);display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.brand{font-weight:700;letter-spacing:.3px}.brand b{color:var(--accent)}
+h1{font-size:18px;margin:0;font-weight:600}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+.pill.pass{background:color-mix(in srgb,var(--ok) 20%,transparent);color:var(--ok)}.pill.fail{background:color-mix(in srgb,var(--bad) 20%,transparent);color:var(--bad)}
+.pill.error,.pill.cancelled,.pill.skipped{background:color-mix(in srgb,var(--warn) 20%,transparent);color:var(--warn)}
+.meta{color:var(--muted);font-size:12px;display:flex;gap:14px;flex-wrap:wrap}.meta code{font-family:var(--mono);color:var(--text)}
+select,button{font:inherit;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer}
+button:hover{border-color:var(--accent)}button.on{border-color:var(--accent);color:var(--accent)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:0;min-height:calc(100vh - 70px)}
+@media (max-width:1000px){main{grid-template-columns:1fr}}
+section{padding:14px 20px;border-bottom:1px solid var(--line)}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin:0 0 10px;font-weight:600}
+.inv{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:10px}
+.inv.fail{border-left-color:var(--bad)}.inv.pass{border-left-color:var(--ok)}.inv.error{border-left-color:var(--warn)}
+.inv .t{display:flex;justify-content:space-between;gap:8px;align-items:center}.inv .id{font-weight:600}
+.inv .d{color:var(--muted);font-size:13px;margin:4px 0}
+.inv pre{font-family:var(--mono);font-size:12px;background:var(--panel2);padding:6px 8px;border-radius:6px;white-space:pre-wrap;word-break:break-word;margin:6px 0}
+.parts{width:100%;border-collapse:collapse;font-size:12px;font-family:var(--mono)}.parts td{border-top:1px solid var(--line);padding:3px 4px;vertical-align:top;word-break:break-word}.parts td:first-child{color:var(--muted);width:55%}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}.legend i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+#tlwrap{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;position:relative}
+#tl{display:block;width:100%;cursor:grab;user-select:none}#tl.drag{cursor:grabbing}
+#tl text{font-family:var(--mono);font-size:11px;fill:var(--text)}#tl .lbl{fill:var(--muted)}
+#tl .row:hover rect.bg{fill:var(--panel2)}#tl .sel rect.bg{fill:color-mix(in srgb,var(--accent) 14%,transparent)}
+#tl .wit rect.bg{fill:color-mix(in srgb,var(--bad) 16%,transparent)}
+aside{border-left:1px solid var(--line);background:var(--panel);overflow:auto;max-height:calc(100vh - 70px);position:sticky;top:0}
+@media (max-width:1000px){aside{border-left:0;max-height:none;position:static}}
+aside section{border-bottom:1px solid var(--line)}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:2px 10px;font-size:12px}.kv div:nth-child(odd){color:var(--muted)}.kv div{word-break:break-word}
+.code{font-family:var(--mono);font-size:12px;background:var(--panel2);padding:8px;border-radius:6px;white-space:pre-wrap;word-break:break-word;max-height:260px;overflow:auto;margin:6px 0}
+.order{display:grid;grid-template-columns:1fr 60px 1fr;font-family:var(--mono);font-size:12px;align-items:start}
+.order .col div{padding:2px 6px;border-radius:4px;margin:2px 0;background:var(--panel2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.order .col div.ok{border-left:3px solid var(--ok)}.order .col div.bad{border-left:3px solid var(--bad)}.order .col div.other{border-left:3px solid var(--warn)}
+.order svg{width:60px}
+.muted{color:var(--muted)}.small{font-size:12px}
+table.batch{border-collapse:collapse;font-size:12px;width:100%}table.batch td,table.batch th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left}
+.empty{color:var(--muted);padding:20px;text-align:center}
+a{color:var(--info)}
+.note{font-size:12px;color:var(--muted);border-left:3px solid var(--line);padding-left:8px;margin:6px 0}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><b>Race</b>drill</div>
+  <h1 id="title">Run</h1>
+  <span id="verdict" class="pill"></span>
+  <select id="runsel" aria-label="Choose run" hidden></select>
+  <div class="meta" id="meta"></div>
+</header>
+<main>
+  <div>
+    <section id="batchsec" hidden><h2>Reproduction frequency</h2><div id="batch"></div></section>
+    <section>
+      <h2>Timeline</h2>
+      <div class="toolbar">
+        <button id="fit" title="Show the whole run">Whole run</button>
+        <button id="race" title="Zoom to the race window">Race window</button>
+        <button id="zin" title="Zoom in (or mouse wheel)">+</button><button id="zout" title="Zoom out">−</button>
+        <label class="small muted"><input type="checkbox" id="byserver"> order race lanes by server event order</label>
+        <span class="legend">
+          <span><i style="background:var(--hold);opacity:.35"></i>connecting</span>
+          <span><i style="background:repeating-linear-gradient(45deg,var(--hold) 0 2px,transparent 2px 5px)"></i>held at barrier</span>
+          <span><i style="background:var(--ok)"></i>2xx</span><span><i style="background:var(--warn)"></i>3xx/4xx</span><span><i style="background:var(--bad)"></i>5xx / error</span>
+          <span><i style="background:var(--accent);width:2px"></i>barrier opened</span>
+        </span>
+      </div>
+      <div id="tlwrap"><svg id="tl" role="img" aria-label="Request timeline"></svg></div>
+      <p class="note">Times are measured on the client (ms since the run started). Bars show what the client did; the server's execution order is only known from server events, shown in the order panel on the right.</p>
+    </section>
+    <section><h2>Invariants</h2><div id="invs"></div></section>
+  </div>
+  <aside>
+    <section id="detail"><h2>Request</h2><div class="empty">Click a bar to inspect a request.</div></section>
+    <section><h2>Client release vs server order</h2><div id="orders"></div></section>
+    <section><h2>Run</h2><div id="runinfo"></div></section>
+  </aside>
+</main>
+<script id="data" type="application/json">/*__RACEDRILL_DATA__*/</script>
+<script>
+(() => {
+'use strict';
+const DATA = JSON.parse(document.getElementById('data').textContent);
+const runs = DATA.runs || [];
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (v) => v === null || v === undefined ? 'null' : typeof v === 'string' ? JSON.stringify(v) : JSON.stringify(v, null, 0);
+const ms = (x) => x === null || x === undefined ? '–' : (x < 10 ? x.toFixed(3) : x < 100 ? x.toFixed(2) : x.toFixed(1)) + ' ms';
+const NS = 'http://www.w3.org/2000/svg';
+let run = null, selected = null, witnesses = new Set(), view = null, byServer = false;
+
+function colourFor(r) {
+  if (r.error) return 'var(--bad)';
+  if (r.status >= 500) return 'var(--bad)';
+  if (r.status >= 300) return 'var(--warn)';
+  return 'var(--ok)';
+}
+function outcome(r) { return r.error ? r.error.kind : r.status; }
+
+function init() {
+  if (!runs.length) { document.body.innerHTML = '<p class="empty">No runs in this report.</p>'; return; }
+  if (runs.length > 1) {
+    const sel = $('runsel'); sel.hidden = false;
+    runs.forEach((r, i) => { const o = document.createElement('option'); o.value = i; o.textContent = `#${i + 1} seed ${r.seed} — ${r.verdict}`; sel.appendChild(o); });
+    sel.onchange = () => load(runs[Number(sel.value)]);
+    const firstFail = runs.findIndex((r) => r.verdict === 'fail');
+    if (firstFail >= 0) sel.value = String(firstFail);
+  }
+  if (DATA.batch) renderBatch(DATA.batch);
+  $('fit').onclick = () => { view = null; drawTimeline(); };
+  $('race').onclick = () => { zoomRace(); };
+  $('zin').onclick = () => zoom(0.6); $('zout').onclick = () => zoom(1 / 0.6);
+  $('byserver').onchange = (e) => { byServer = e.target.checked; drawTimeline(); };
+  window.addEventListener('resize', () => drawTimeline());
+  load(runs.length > 1 ? runs[Number($('runsel').value)] : runs[0]);
+}
+
+function load(r) {
+  run = r; selected = null; witnesses = new Set(); view = null;
+  $('title').textContent = r.scenario?.name || 'Run';
+  const v = $('verdict'); v.textContent = r.verdict; v.className = `pill ${r.verdict}`;
+  const env = r.environment || {};
+  $('meta').innerHTML = [
+    `seed <code>${esc(r.seed)}</code>`, `run <code>${esc(r.id)}</code>`, `started <code>${esc((r.startedAt || '').replace('T', ' ').replace(/\.\d+Z/, 'Z'))}</code>`,
+    `duration <code>${ms(r.durationMs)}</code>`, `target <code>${esc(env.target?.baseUrl)}</code>`,
+  ].map((x) => `<span>${x}</span>`).join('');
+  renderInvariants(); renderOrders(); renderRunInfo(); zoomRace(); renderDetail();
+}
+
+function renderBatch(b) {
+  $('batchsec').hidden = false;
+  const pct = (x) => `${Math.round(x * 100)}%`;
+  let h = `<p class="small">${b.completed} of ${b.runs} runs completed; ${b.violatingRuns} violated at least one invariant: <b>${pct(b.violationRate.rate)}</b> <span class="muted">(95% CI ${pct(b.violationRate.low)}–${pct(b.violationRate.high)})</span>.</p>`;
+  h += '<table class="batch"><tr><th>Invariant</th><th>Violated in</th><th>Rate (95% CI)</th></tr>';
+  for (const i of b.invariants) h += `<tr><td>${esc(i.id)}</td><td>${i.fails}/${i.runs}${i.errors ? ` <span class="muted">(${i.errors} errors)</span>` : ''}</td><td>${pct(i.rate)} <span class="muted">(${pct(i.low)}–${pct(i.high)})</span></td></tr>`;
+  h += '</table><p class="note">Each run used a different seed. The rate is how often the violation reproduced on this machine against this service; it is not a property of the code alone.</p>';
+  $('batch').innerHTML = h;
+}
+
+function renderInvariants() {
+  const el = $('invs');
+  el.innerHTML = '';
+  for (const inv of run.invariants) {
+    const d = document.createElement('div');
+    d.className = `inv ${inv.status}`;
+    let h = `<div class="t"><span class="id">${esc(inv.id)}</span><span class="pill ${inv.status}">${esc(inv.status)}</span></div>`;
+    if (inv.description) h += `<div class="d">${esc(inv.description)}</div>`;
+    h += `<pre>${esc(inv.assert)}</pre>`;
+    if (inv.error) h += `<div class="note">${esc(inv.error)}</div>`;
+    if (inv.reason) h += `<div class="note">${esc(inv.reason)}</div>`;
+    if (inv.note) h += `<div class="note">${esc(inv.note)}</div>`;
+    if (inv.parts && inv.parts.length) {
+      h += '<table class="parts">' + inv.parts.slice(0, 14).map((p) => `<tr><td>${esc(p.text)}</td><td>${esc(fmt(p.value))}</td></tr>`).join('') + '</table>';
+    }
+    if (inv.witnesses && inv.witnesses.length) h += `<div class="toolbar" style="margin:8px 0 0"><button data-w="1">Highlight ${inv.witnesses.length} involved request${inv.witnesses.length === 1 ? '' : 's'}</button></div>`;
+    d.innerHTML = h;
+    const b = d.querySelector('button[data-w]');
+    if (b) b.onclick = () => { const on = !b.classList.contains('on'); document.querySelectorAll('button[data-w]').forEach((x) => x.classList.remove('on')); witnesses = on ? new Set(inv.witnesses) : new Set(); if (on) b.classList.add('on'); drawTimeline(); };
+    el.appendChild(d);
+  }
+}
+
+function rowsFor() {
+  const req = run.requests;
+  const rows = [];
+  const add = (label, group, list) => { for (const r of list) rows.push({ label, group, r }); };
+  for (const phase of ['setup']) for (const r of req.filter((x) => x.phase === phase)) rows.push({ group: phase, label: `${r.step}${r.attempt > 1 ? ` ↻${r.attempt}` : ''}`, r });
+  let race = req.filter((x) => x.phase === 'race');
+  if (byServer) race = [...race].sort((a, b) => (a.serverSeq ?? 1e15) - (b.serverSeq ?? 1e15) || a.sentAt - b.sentAt);
+  else race = [...race].sort((a, b) => (a.actor > b.actor ? 1 : a.actor < b.actor ? -1 : 0) || a.instance - b.instance || a.timings.queued - b.timings.queued);
+  add('', 'race', []);
+  for (const r of race) rows.push({ group: 'race', label: `${r.actor}#${r.instance} ${r.step}${r.attempt > 1 ? ` ↻${r.attempt}` : ''}`, r });
+  for (const phase of ['after', 'events']) for (const r of req.filter((x) => x.phase === phase)) rows.push({ group: phase, label: r.step === '__events' ? 'server events' : `${r.step}${r.attempt > 1 ? ` ↻${r.attempt}` : ''}`, r });
+  return rows;
+}
+
+function extent() {
+  let lo = Infinity, hi = -Infinity;
+  for (const r of run.requests) { const t = r.timings; lo = Math.min(lo, t.queued); hi = Math.max(hi, t.done ?? t.released ?? t.queued); }
+  if (!isFinite(lo)) { lo = 0; hi = 1; }
+  if (hi - lo < 0.01) hi = lo + 0.01;
+  return [lo, hi];
+}
+function zoomRace() {
+  const race = run.requests.filter((r) => r.phase === 'race');
+  if (!race.length) { view = null; drawTimeline(); return; }
+  let lo = Infinity, hi = -Infinity;
+  for (const r of race) { lo = Math.min(lo, r.timings.queued); hi = Math.max(hi, r.timings.done ?? r.timings.released ?? r.timings.queued); }
+  const pad = (hi - lo) * 0.04 + 0.05;
+  view = [lo - pad, hi + pad];
+  drawTimeline();
+}
+function zoom(f, centre) {
+  const [lo, hi] = view || extent();
+  const c = centre ?? (lo + hi) / 2;
+  view = [c - (c - lo) * f, c + (hi - c) * f];
+  drawTimeline();
+}
+
+function el(name, attrs, parent) { const e = document.createElementNS(NS, name); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+
+function drawTimeline() {
+  if (!run) return;
+  const svg = $('tl');
+  svg.innerHTML = '';
+  const rows = rowsFor();
+  const W = svg.clientWidth || 900;
+  const LBL = Math.min(230, Math.max(150, W * 0.22));
+  const RH = 18, TOP = 26, groupGap = 14;
+  let y = TOP;
+  const placed = [];
+  let lastGroup = null;
+  for (const row of rows) {
+    if (row.group !== lastGroup) { if (lastGroup !== null) y += groupGap; placed.push({ header: row.group, y }); y += 16; lastGroup = row.group; }
+    placed.push({ ...row, y }); y += RH;
+  }
+  const H = y + 10;
+  svg.setAttribute('height', H); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const [lo, hi] = view || extent();
+  const X = (t) => LBL + ((t - lo) / (hi - lo)) * (W - LBL - 90);
+  const defs = el('defs', {}, svg);
+  const pat = el('pattern', { id: 'hatch', width: 5, height: 5, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, defs);
+  el('rect', { width: 2, height: 5, fill: 'var(--hold)' }, pat);
+  const clip = el('clipPath', { id: 'plot' }, defs); el('rect', { x: LBL, y: 0, width: W - LBL, height: H }, clip);
+  // axis ticks
+  const span = hi - lo; const raw = span / 8; const p10 = Math.pow(10, Math.floor(Math.log10(raw))); const step = [1, 2, 5, 10].map((m) => m * p10).find((s) => s >= raw) || raw;
+  const axis = el('g', { 'clip-path': 'url(#plot)' }, svg);
+  for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) {
+    const x = X(t);
+    el('line', { x1: x, x2: x, y1: 18, y2: H, stroke: 'var(--line)', 'stroke-width': 1 }, axis);
+    const tx = el('text', { x: x + 3, y: 13, class: 'lbl' }, axis); tx.textContent = `${+t.toFixed(3)} ms`;
+  }
+  const g = el('g', {}, svg);
+  for (const p of placed) {
+    if (p.header) { const t = el('text', { x: 8, y: p.y + 11, class: 'lbl', 'font-weight': '700' }, g); t.textContent = p.header.toUpperCase(); continue; }
+    const r = p.r; const t = r.timings;
+    const row = el('g', { class: `row${selected === r.id ? ' sel' : ''}${witnesses.has(r.id) ? ' wit' : ''}`, 'data-id': r.id }, g);
+    el('rect', { class: 'bg', x: 0, y: p.y, width: W, height: RH, fill: 'transparent' }, row);
+    const lab = el('text', { x: 8, y: p.y + 13 }, row); lab.textContent = p.label.length > 30 ? p.label.slice(0, 29) + '…' : p.label;
+    const bars = el('g', { 'clip-path': 'url(#plot)' }, row);
+    const seg = (a, b, attrs) => { if (a === undefined || b === undefined || a === null || b === null) return; const x1 = X(a), x2 = Math.max(X(b), x1 + 1); el('rect', { x: x1, y: p.y + 4, width: x2 - x1, height: RH - 8, rx: 2, ...attrs }, bars); };
+    const conn = t.connected ?? t.done;
+    seg(t.queued, conn, { fill: 'var(--hold)', opacity: 0.35 });
+    if (t.staged !== undefined && t.released !== undefined && t.released > t.staged) seg(t.staged, t.released, { fill: 'url(#hatch)' });
+    const c = colourFor(r);
+    if (t.released !== undefined) seg(t.released, t.firstByte ?? t.done, { fill: c, opacity: 0.85 });
+    if (t.firstByte !== undefined) seg(t.firstByte, t.done, { fill: c, opacity: 0.45 });
+    if (t.released !== undefined) el('line', { x1: X(t.released), x2: X(t.released), y1: p.y + 2, y2: p.y + RH - 2, stroke: 'var(--text)', 'stroke-width': 1.2 }, bars);
+    const end = t.done ?? t.released ?? t.queued;
+    const st = el('text', { x: Math.min(X(end) + 4, W - 86), y: p.y + 13, fill: c }, row);
+    st.textContent = `${outcome(r)}${r.serverSeq != null ? ` ·s${r.serverSeq}` : ''}`;
+    st.setAttribute('style', `fill:${c};paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round`);
+    row.addEventListener('click', () => { selected = r.id; renderDetail(); drawTimeline(); });
+    const tip = el('title', {}, row); tip.textContent = `${r.id} ${r.method} ${r.path}\n${outcome(r)} · released ${ms(t.released)} · done ${ms(t.done)}`;
+  }
+  // barrier lines
+  for (const b of run.barriers || []) {
+    if (b.openedAt == null) continue;
+    const x = X(b.openedAt);
+    if (x < LBL || x > W) continue;
+    el('line', { x1: x, x2: x, y1: 18, y2: H, stroke: 'var(--accent)', 'stroke-width': 1.5, 'stroke-dasharray': '4 3' }, svg);
+    const t = el('text', { x: x + 4, y: H - 4, style: 'fill:var(--accent)' }, svg); t.textContent = b.id;
+  }
+  attachPanZoom(svg, X, LBL, W);
+}
+
+let dragState = null;
+function attachPanZoom(svg, X, LBL, W) {
+  svg.onwheel = (e) => {
+    e.preventDefault();
+    const [lo, hi] = view || extent();
+    const rect = svg.getBoundingClientRect();
+    const px = (e.clientX - rect.left) * (W / rect.width);
+    const centre = lo + ((px - LBL) / (W - LBL - 90)) * (hi - lo);
+    zoom(e.deltaY < 0 ? 0.8 : 1.25, centre);
+  };
+  svg.onmousedown = (e) => { dragState = { x: e.clientX, view: view || extent() }; svg.classList.add('drag'); };
+  window.onmouseup = () => { dragState = null; svg.classList.remove('drag'); };
+  window.onmousemove = (e) => {
+    if (!dragState) return;
+    const rect = svg.getBoundingClientRect();
+    const [lo, hi] = dragState.view;
+    const dt = ((e.clientX - dragState.x) * (W / rect.width)) / (W - LBL - 90) * (hi - lo);
+    if (Math.abs(e.clientX - dragState.x) < 3) return;
+    view = [lo - dt, hi - dt];
+    drawTimeline();
+  };
+}
+
+function renderDetail() {
+  const box = $('detail');
+  const r = run.requests.find((x) => x.id === selected);
+  if (!r) { box.innerHTML = '<h2>Request</h2><div class="empty">Click a bar to inspect a request.</div>'; return; }
+  const t = r.timings;
+  const rows = [
+    ['id', r.id], ['phase', r.phase], ['actor', r.actor != null ? `${r.actor} #${r.instance}` : '–'], ['step', `${r.step} (attempt ${r.attempt}${r.final ? ', final' : ''})`],
+    ['outcome', r.error ? `${r.error.kind}: ${r.error.message}` : `${r.status} ${r.statusText || ''}`],
+    ['barrier', r.barrier ? `${r.barrier} (planned offset ${ms(r.plannedOffsetMs)})` : '–'],
+    ['connected', ms(t.connected)], ['held from', ms(t.staged)], ['released', ms(t.released)], ['first byte', ms(t.firstByte)], ['done', ms(t.done)],
+    ['latency', ms(r.durationMs)], ['server events', r.serverEvents && r.serverEvents.length ? r.serverEvents.map((s) => 's' + s).join(', ') : '–'],
+  ];
+  let h = `<h2>Request ${esc(r.id)}</h2><div class="code">${esc(r.method)} ${esc(r.path)}</div><div class="kv">${rows.map(([k, v]) => `<div>${esc(k)}</div><div>${esc(v)}</div>`).join('')}</div>`;
+  const evs = (run.events || []).filter((e) => e.request === r.id);
+  if (evs.length) h += `<h2 style="margin-top:12px">Server events</h2><div class="code">${esc(evs.map((e) => `s${e.seq} ${e.type}${e.detail ? ' ' + JSON.stringify(e.detail) : ''}`).join('\n'))}</div>`;
+  if (r.cap && Object.keys(r.cap).length) h += `<h2 style="margin-top:12px">Instance captures</h2><div class="code">${esc(JSON.stringify(r.cap, null, 2))}</div>`;
+  h += `<h2 style="margin-top:12px">Request headers</h2><div class="code">${esc(Object.entries(r.requestHeaders || {}).map(([k, v]) => `${k}: ${v}`).join('\n'))}</div>`;
+  if (r.requestBody != null) h += `<h2>Request body</h2><div class="code">${esc(typeof r.requestBody === 'string' ? r.requestBody : JSON.stringify(r.requestBody, null, 2))}</div>`;
+  h += `<h2>Response headers</h2><div class="code">${esc(Object.entries(r.headers || {}).map(([k, v]) => `${k}: ${v}`).join('\n') || '–')}</div>`;
+  h += `<h2>Response body${r.truncated ? ' (truncated)' : ''}</h2><div class="code">${esc(r.body == null ? '' : typeof r.body === 'string' ? r.body : JSON.stringify(r.body, null, 2))}</div>`;
+  box.innerHTML = h;
+}
+
+function renderOrders() {
+  const box = $('orders');
+  const bs = (run.barriers || []);
+  if (!bs.length) { box.innerHTML = '<div class="empty">No barriers in this run.</div>'; return; }
+  let h = '';
+  const byId = Object.fromEntries(run.requests.map((r) => [r.id, r]));
+  for (const b of bs) {
+    h += `<div class="small" style="margin:6px 0"><b>${esc(b.id)}</b> · ${b.clientOrder.length} released within <b>${ms(b.releaseSpreadMs)}</b>${b.timedOutParties && b.timedOutParties.length ? ` · <span style="color:var(--warn)">${b.timedOutParties.length} timed out</span>` : ''}</div>`;
+    if (!b.serverOrder.length) { h += '<div class="note">No server events matched these requests. Configure <code>events</code> in the scenario to compare with server order.</div>'; continue; }
+    const cls = (id) => { const r = byId[id]; return !r ? '' : r.ok ? 'ok' : r.error || r.status >= 500 ? 'bad' : 'other'; };
+    const lab = (id) => { const r = byId[id]; return r ? `${r.actor}#${r.instance} ${outcome(r)}` : id; };
+    const rowH = 22;
+    const n = Math.max(b.clientOrder.length, b.serverOrder.length);
+    let lines = '';
+    b.clientOrder.forEach((id, i) => { const j = b.serverOrder.indexOf(id); if (j >= 0) lines += `<line x1="0" y1="${i * rowH + 11 + 2}" x2="60" y2="${j * rowH + 11 + 2}" stroke="${j === i ? 'var(--muted)' : 'var(--accent)'}" stroke-width="1.5"/>`; });
+    h += `<div class="order"><div class="col"><div class="small muted" style="background:none">client release</div>${b.clientOrder.map((id) => `<div class="${cls(id)}" data-id="${esc(id)}">${esc(lab(id))}</div>`).join('')}</div>`;
+    h += `<svg viewBox="0 0 60 ${n * rowH + 24}" height="${n * rowH + 24}" style="margin-top:22px">${lines}</svg>`;
+    h += `<div class="col"><div class="small muted" style="background:none">server order</div>${b.serverOrder.map((id) => `<div class="${cls(id)}" data-id="${esc(id)}">${esc(lab(id))}</div>`).join('')}</div></div>`;
+  }
+  box.innerHTML = h;
+  box.querySelectorAll('[data-id]').forEach((d) => { d.onclick = () => { selected = d.getAttribute('data-id'); renderDetail(); drawTimeline(); }; });
+}
+
+function renderRunInfo() {
+  const env = run.environment || {};
+  const s = run.schedule || {};
+  const c = run.counts || {};
+  const rows = [
+    ['status', run.status + (run.error ? ` — ${run.error}` : '')], ['scenario hash', run.scenario?.hash || '–'], ['racedrill', env.racedrill], ['node', `${env.node} ${env.platform}/${env.arch}, ${env.cpus} CPUs`],
+    ['target', `${env.target?.baseUrl} → ${env.target?.address}:${env.target?.port}`], ['barrier', s.barrier], ['schedule', `${s.strategy}${s.strategy === 'jitter' ? ` ≤${s.jitterMs} ms` : s.strategy === 'stagger' ? ` ${s.staggerMs} ms apart` : ''}`],
+    ['concurrency', `${s.concurrency} (${s.waves} wave${s.waves === 1 ? '' : 's'})`], ['requests', `${c.requests} (${c.ok} 2xx, ${c.errors} transport errors, ${c.timeouts} timeouts)`],
+  ];
+  let h = `<div class="kv">${rows.map(([k, v]) => `<div>${esc(k)}</div><div>${esc(v)}</div>`).join('')}</div>`;
+  for (const n of run.notes || []) h += `<p class="note">${esc(n)}</p>`;
+  if (run.vars && Object.keys(run.vars).length) h += `<h2 style="margin-top:10px">Vars</h2><div class="code">${esc(JSON.stringify(run.vars, null, 2))}</div>`;
+  $('runinfo').innerHTML = h;
+}
+
+init();
+})();
+</script>
+</body>
+</html>

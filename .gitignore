@@ -1,0 +1,8 @@
+node_modules/
+.racedrill/
+racedrill-demo/
+dist/
+*.tgz
+*.min.yaml
+coverage/
+.DS_Store

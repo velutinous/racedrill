@@ -1,0 +1,30 @@
+name: Bug report
+description: Racedrill did something wrong or crashed
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you ran, what you expected and what you saw.
+    validations:
+      required: true
+  - type: textarea
+    id: scenario
+    attributes:
+      label: Scenario
+      description: The scenario file (or a reduced one from `racedrill reduce`). Remove anything private.
+      render: yaml
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: Command output. Run JSON from `.racedrill/runs/` helps a lot; check response bodies for personal data first.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Versions
+      description: Output of `racedrill --version` and `node --version`, and your OS.
+    validations:
+      required: true

@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.os }}, node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node: [22, 24, 26]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+
+  package:
+    name: package and clean install
+    runs-on: ubuntu-latest
+    needs: test
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Build tarball and checksums
+        run: |
+          mkdir -p dist
+          npm pack --pack-destination dist
+          cd dist && sha256sum *.tgz > SHA256SUMS && cat SHA256SUMS
+      - name: Install the tarball in an empty directory and run the demo
+        run: |
+          mkdir -p /tmp/clean && cd /tmp/clean
+          npm init -y > /dev/null
+          npm install "$GITHUB_WORKSPACE"/dist/*.tgz
+          npx racedrill --version
+          npx racedrill validate node_modules/racedrill/examples/*.yaml
+          npx racedrill demo --quick --out demo
+          test -f demo/repro-idempotency/scenario.yaml
+      - uses: actions/upload-artifact@v6
+        with:
+          name: racedrill-package
+          path: dist/
+          if-no-files-found: error
